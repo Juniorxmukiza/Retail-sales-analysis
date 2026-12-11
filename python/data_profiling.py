@@ -2,16 +2,16 @@ import sys
 
 import pandas as pd
 
-# Some product names contain characters that Windows cannot print.
+# Some symbols do not show on screen. Python prints a code for each one so the report can finish.
 sys.stdout.reconfigure(errors="backslashreplace")
 
-# 1. Load the data and preview the first five rows
+# 1. Sales data
 df = pd.read_csv(
     "data/Raw/Sample - Superstore.csv",
     encoding="latin1",
 )
 
-# Read the month first, as it appears in the CSV.
+# The file puts the month first. Python marks dates it cannot read so the report can count them.
 order_dates = pd.to_datetime(
     df["Order Date"],
     format="%m/%d/%Y",
@@ -24,7 +24,7 @@ ship_dates = pd.to_datetime(
     errors="coerce",
 )
 
-# Keep the original values for profiling and format dates only for display.
+# The report puts the day first. It keeps the original text if Python cannot read a date.
 report = df.copy()
 report["Order Date"] = order_dates.dt.strftime("%d/%m/%Y").fillna(df["Order Date"])
 report["Ship Date"] = ship_dates.dt.strftime("%d/%m/%Y").fillna(df["Ship Date"])
@@ -41,11 +41,12 @@ print(df.columns.tolist())
 print("\n--- DATA TYPES ---")
 df.info()
 
-# 2. Check for missing values and duplicates
+# 2. Missing values and repeated rows
 print("\n--- MISSING VALUES ---")
 missing_values = df.isna().sum()
 print(missing_values)
 
+# Two rows only match here if every value is the same, including the row number.
 print("\n--- DUPLICATE RECORDS ---")
 print(df.duplicated().sum())
 
@@ -55,16 +56,15 @@ print("Row ID is unique:", duplicate_row_ids == 0)
 print("Missing Row IDs:", missing_values["Row ID"])
 print("Duplicate Row IDs:", duplicate_row_ids)
 
-
-# 3. Count unique values and review the summary statistics
+# 3. Counts, averages and ranges
 print("\n--- UNIQUE VALUES ---")
 print(df.nunique())
 
 print("\n--- FULL DESCRIPTIVE STATISTICS ---")
 print(df.describe().to_string())
 
-# 4. Check sales, quantities and discounts
-# Sales and quantities should be above zero. Discounts can range from 0% to 100%.
+# 4. Sales, quantities and discounts
+# Sales and quantities must be above zero. Discounts can range from 0% to 100%.
 print("\n--- INVALID SALES ---")
 invalid_sales = df[df["Sales"] <= 0]
 print("Total violations:", len(invalid_sales))
@@ -83,8 +83,8 @@ print("Total violations:", len(invalid_discounts))
 if not invalid_discounts.empty:
     print(report.loc[invalid_discounts.index].to_string())
 
-# 5. Review loss-making sales
-# Each row represents one item in an order, so we count losses by row.
+# 5. Sales that lose money
+# One order can have several rows. The report counts losses by row.
 print("\n--- LOSS-MAKING RECORDS ---")
 loss_records = (df["Profit"] < 0).sum()
 total_records = df.shape[0]
@@ -97,12 +97,13 @@ largest_loss_index = df["Profit"].idxmin()
 largest_loss_record = report.loc[largest_loss_index]
 print(largest_loss_record.to_string())
 
-# 6. List the discount rates used
+# 6. Discount rates
 print("\n--- UNIQUE DISCOUNT VALUES ---")
 unique_discounts = sorted(df["Discount"].unique().tolist())
 print(unique_discounts)
 
-# 7. Find product IDs with more than one product name
+# 7. Product names
+# One product code should point to one name. Two names may mean different products share a code.
 print("\n--- PRODUCT ID CONSISTENCY ---")
 product_check = df.groupby("Product ID")["Product Name"].nunique()
 
@@ -128,8 +129,7 @@ print(len(conflicting_ids))
 print("\n--- AFFECTED PRODUCT RECORDS ---")
 print(conflicting_products.shape[0])
 
-# 8. Check order dates, ship dates and shipping times
-# Pandas marks dates it cannot read as NaT. Count these before comparing dates.
+# 8. Dates and shipping times
 print("\n--- DATE VALIDATION ---")
 print("Invalid order dates:", order_dates.isna().sum())
 print("Invalid ship dates:", ship_dates.isna().sum())
@@ -155,8 +155,8 @@ print("\n--- DATASET PERIOD ---")
 print("Earliest order:", order_dates.min().strftime("%d/%m/%Y"))
 print("Latest order:", order_dates.max().strftime("%d/%m/%Y"))
 
-# 9. Check postal code lengths
-# Read postal codes as text so we can count any zeros at the start.
+# 9. Postal code lengths
+# The check reads each code as text so it counts zeros at the start.
 print("\n--- POSTAL CODE VALIDATION ---")
 postal_codes = pd.read_csv(
     "data/Raw/Sample - Superstore.csv",
@@ -165,14 +165,10 @@ postal_codes = pd.read_csv(
     usecols=["Postal Code"],
 )
 
-print(
-    postal_codes["Postal Code"]
-    .str.len()
-    .value_counts()
-    .sort_index()
-)
+print(postal_codes["Postal Code"].str.len().value_counts().sort_index())
 
-# 10. Check if any customer ID has more than one name
+# 10. Customer names
+# The check lists customer numbers that have more than one name.
 print("\n--- CUSTOMER NAME CONSISTENCY ---")
 customer_check = df.groupby("Customer ID")["Customer Name"].nunique()
 
