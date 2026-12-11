@@ -50,12 +50,11 @@ print("\n--- DUPLICATE RECORDS ---")
 print(df.duplicated().sum())
 
 print("\n--- PRIMARY KEY VALIDATION ---")
-# Each row should have its own Row ID, even when an order has several items.
 duplicate_row_ids = df["Row ID"].duplicated().sum()
-print("Row ID is unique:", # Each row should have its own Row ID, even when an order has several items.
-duplicate_row_ids == 0)
+print("Row ID is unique:", duplicate_row_ids == 0)
 print("Missing Row IDs:", missing_values["Row ID"])
 print("Duplicate Row IDs:", duplicate_row_ids)
+
 
 # 3. Count unique values and review the summary statistics
 print("\n--- UNIQUE VALUES ---")
