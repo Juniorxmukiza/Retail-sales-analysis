@@ -181,3 +181,97 @@ print(
     .head(10)
     .to_string(index=False)
 )
+
+# 8. Checking postal codes
+# This check counts how many digits each postal code has.
+
+postal_lengths = df_clean["Postal Code"].str.len()
+
+print("\n--- POSTAL CODE LENGTHS ---")
+print(postal_lengths.value_counts().sort_index())
+
+# This check finds postal codes with fewer than five digits.
+
+short_postal_codes = df_clean[postal_lengths < 5]
+
+print("\n--- SHORT POSTAL CODES ---")
+print("Affected records:", len(short_postal_codes))
+
+print(
+    short_postal_codes[
+        ["Row ID", "City", "State", "Postal Code"]
+    ]
+    .head(15)
+    .to_string(index=False)
+)
+# These checks find missing postal codes and codes that contain other symbols.
+
+missing_postal_codes = df_clean["Postal Code"].isna().sum()
+
+invalid_postal_codes = df_clean[
+    ~df_clean["Postal Code"].str.fullmatch(
+        r"[0-9]+",
+        na=False
+    )
+    & df_clean["Postal Code"].notna()
+]
+
+print("\n--- POSTAL CODE CHECKS ---")
+print("Missing postal codes:", missing_postal_codes)
+print("Codes that contain other symbols:", len(invalid_postal_codes))
+
+# This list shows each different short postal code and its location.
+
+postal_review = short_postal_codes[
+    ["City", "State", "Postal Code"]
+].drop_duplicates().copy()
+
+# A zero at the start gives each short code five digits.
+
+postal_review["Proposed Postal Code"] = (
+    postal_review["Postal Code"].str.zfill(5)
+)
+
+print("\n--- PROPOSED POSTAL CODES ---")
+print("Different location and code combinations:", len(postal_review))
+
+print(
+    postal_review.sort_values(["State", "City"])
+    .to_string(index=False)
+)
+# 9. Fixing postal codes
+# A zero at the start gives each short code five digits.
+
+postal_codes_before = df_clean["Postal Code"].copy()
+
+df_clean["Postal Code"] = df_clean["Postal Code"].str.zfill(5)
+
+postal_codes_fixed = (
+    postal_codes_before != df_clean["Postal Code"]
+).sum()
+
+print("\n--- POSTAL CODES FIXED ---")
+print("Postal codes fixed:", postal_codes_fixed)
+# These checks show if all postal codes have five digits.
+# The sales and profit totals stay the same.
+
+print("\n--- CHECKS AFTER FIXING POSTAL CODES ---")
+
+print(
+    df_clean["Postal Code"]
+    .str.len()
+    .value_counts()
+    .sort_index()
+)
+
+invalid_postal_count = (
+    ~df_clean["Postal Code"].str.fullmatch(
+        r"[0-9]{5}",
+        na=False
+    )
+).sum()
+
+print("Invalid postal codes:", invalid_postal_count)
+print("Total records:", len(df_clean))
+print("Same sales total:", df_clean["Sales"].sum() == sales_after)
+print("Same profit total:", df_clean["Profit"].sum() == profit_after)
