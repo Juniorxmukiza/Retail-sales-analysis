@@ -1,4 +1,9 @@
 import pandas as pd
+import math
+import sys
+from pathlib import Path
+
+sys.stdout.reconfigure(errors="backslashreplace")
 
 # 1. Copy of the sales data
 # Reading postal codes as text keeps zeros at the start.
@@ -579,3 +584,331 @@ print(
         df.loc[df_clean.index, "Product ID"]
     )
 )
+
+# 16. Final data quality checks
+# This check counts missing values in every column.
+
+print("\n--- FINAL MISSING VALUES ---")
+
+print(df_clean.isna().sum().to_string())
+
+print(
+    "Total missing values:",
+    df_clean.isna().sum().sum()
+)
+# This check finds text values that are empty or only contain spaces.
+
+print("\n--- FINAL EMPTY TEXT CHECK ---")
+
+text_columns = df_clean.select_dtypes(
+    include=["object", "string"]
+).columns
+
+for column in text_columns:
+
+    empty_values = (
+        df_clean[column].str.strip().eq("").sum()
+    )
+
+    print(f"{column}: {empty_values}")
+# These checks find any repeated records that remain after cleaning.
+
+print("\n--- FINAL DUPLICATE CHECKS ---")
+
+print(
+    "Repeated rows:",
+    df_clean.duplicated().sum()
+)
+
+print(
+    "Repeated business records:",
+    df_clean.duplicated(subset=business_columns).sum()
+)
+
+print(
+    "Repeated Row IDs:",
+    df_clean["Row ID"].duplicated().sum()
+)
+# These checks show if the values follow the business rules.
+
+print("\n--- FINAL BUSINESS RULE CHECKS ---")
+
+print(
+    "Invalid sales:",
+    (df_clean["Sales"] <= 0).sum()
+)
+
+print(
+    "Invalid quantities:",
+    (df_clean["Quantity"] <= 0).sum()
+)
+
+print(
+    "Invalid discounts:",
+    (~df_clean["Discount"].between(0, 1)).sum()
+)
+
+print(
+    "Invalid shipping dates:",
+    (df_clean["Ship Date"] < df_clean["Order Date"]).sum()
+)
+
+print(
+    "Negative shipping days:",
+    (df_clean["Shipping Days"] < 0).sum()
+)
+
+print(
+    "Invalid postal codes:",
+    (~df_clean["Postal Code"].str.fullmatch(
+        r"[0-9]{5}", na=False
+    )).sum()
+)
+
+print(
+    "Missing product keys:",
+    df_clean["Product Key"].isna().sum()
+)
+# These checks compare the calculated columns with their original values.
+
+print("\n--- FINAL CALCULATED COLUMN CHECKS ---")
+
+expected_shipping_days = (
+    df_clean["Ship Date"] - df_clean["Order Date"]
+).dt.days
+
+expected_product_keys = (
+    df_clean["Product ID"] + " | " + df_clean["Product Name"]
+)
+
+print(
+    "Shipping days match:",
+    df_clean["Shipping Days"].equals(expected_shipping_days)
+)
+
+print(
+    "Product keys match:",
+    df_clean["Product Key"].equals(expected_product_keys)
+)
+# 17. Financial reconciliation
+# This check finds records that are no longer in the cleaned data.
+
+removed_records = df[
+    ~df["Row ID"].isin(df_clean["Row ID"])
+]
+
+print("\n--- REMOVED RECORDS ---")
+
+print("Total removed records:", len(removed_records))
+
+print(
+    removed_records[
+        ["Row ID", "Order ID", "Product Name",
+         "Sales", "Quantity", "Profit"]
+    ].to_string(index=False)
+)
+# These totals show how much changed during cleaning.
+
+print("\n--- FINAL FINANCIAL TOTALS ---")
+
+for column in ["Sales", "Quantity", "Profit"]:
+
+    original_total = df[column].sum()
+    cleaned_total = df_clean[column].sum()
+    removed_total = removed_records[column].sum()
+
+    print(f"\n{column}")
+    print(f"Original total: {original_total:,.4f}")
+    print(f"Cleaned total: {cleaned_total:,.4f}")
+    print(f"Removed total: {removed_total:,.4f}")
+    print(f"Total change: {cleaned_total - original_total:,.4f}")
+
+# These checks show if the removed records explain all changes in the totals.
+
+print("\n--- FINANCIAL RECONCILIATION CHECKS ---")
+
+for column in ["Sales", "Quantity", "Profit"]:
+
+    expected_total = (
+        df[column].sum() - removed_records[column].sum()
+    )
+
+    actual_total = df_clean[column].sum()
+
+    totals_match = math.isclose(
+        expected_total,
+        actual_total,
+        rel_tol=0,
+        abs_tol=0.000001
+    )
+
+    print(f"{column} reconciled: {totals_match}")
+
+# These columns should stay the same for every record that remains.
+
+unchanged_columns = [
+    column for column in df.columns
+    if column not in [
+        "Product Name",
+        "Postal Code",
+        "Order Date",
+        "Ship Date"
+    ]
+]
+
+original_remaining_records = (
+    df.set_index("Row ID")
+    .loc[df_clean["Row ID"]]
+    .reset_index()
+)
+
+print("\n--- UNCHANGED COLUMN CHECKS ---")
+
+for column in unchanged_columns:
+
+    same_values = (
+        original_remaining_records[column]
+        .reset_index(drop=True)
+        .equals(
+            df_clean[column].reset_index(drop=True)
+        )
+    )
+
+    print(f"{column} unchanged: {same_values}")
+
+# 18. Saving the cleaned data
+# This creates the folder if it does not already exist.
+
+output_folder = Path("data/Clean")
+
+output_folder.mkdir(parents=True, exist_ok=True)
+
+output_file = output_folder / "superstore_cleaned.csv"
+
+# The cleaned data is saved without adding extra row numbers.
+
+df_clean.to_csv(
+    output_file,
+    index=False,
+    encoding="utf-8",
+    date_format="%Y-%m-%d"
+)
+
+print("\n--- CLEANED DATA EXPORT ---")
+
+print("File saved:", output_file)
+print("File exists:", output_file.exists())
+print("Records exported:", len(df_clean))
+print("Columns exported:", len(df_clean.columns))
+print("File size in bytes:", output_file.stat().st_size)
+
+# 19. Checking the saved data
+# Reading postal codes as text keeps zeros at the start.
+
+df_exported = pd.read_csv(
+    output_file,
+    encoding="utf-8",
+    dtype={"Postal Code": "string"},
+    parse_dates=["Order Date", "Ship Date"]
+)
+
+print("\n--- EXPORTED DATA CHECKS ---")
+
+print("Cleaned dataset:", df_clean.shape)
+print("Exported dataset:", df_exported.shape)
+
+print(
+    "Same number of records:",
+    len(df_clean) == len(df_exported)
+)
+
+print(
+    "Same columns:",
+    df_clean.columns.equals(df_exported.columns)
+)
+
+print(
+    "Missing values:",
+    df_exported.isna().sum().sum()
+)
+
+print(
+    "Repeated Row IDs:",
+    df_exported["Row ID"].duplicated().sum()
+)
+
+# These checks show if saving the file changes any totals.
+
+print("\n--- EXPORTED FINANCIAL CHECKS ---")
+
+for column in ["Sales", "Quantity", "Profit"]:
+
+    cleaned_total = df_clean[column].sum()
+    exported_total = df_exported[column].sum()
+
+    totals_match = math.isclose(
+        cleaned_total,
+        exported_total,
+        rel_tol=0,
+        abs_tol=0.000001
+    )
+
+    print(f"{column} total matches: {totals_match}")
+
+# These checks show if the saved file keeps the corrected values.
+
+print("\n--- EXPORTED COLUMN CHECKS ---")
+
+columns_to_check = [
+    "Product Name",
+    "Postal Code",
+    "Order Date",
+    "Ship Date",
+    "Shipping Days",
+    "Product Key"
+]
+
+for column in columns_to_check:
+
+    same_values = (
+        df_clean[column]
+        .reset_index(drop=True)
+        .equals(
+            df_exported[column].reset_index(drop=True)
+        )
+    )
+
+    print(f"{column} matches: {same_values}")
+
+print(
+    "Invalid postal codes:",
+    (~df_exported["Postal Code"].str.fullmatch(
+        r"[0-9]{5}", na=False
+    )).sum()
+)
+
+print(
+    "Unique product keys:",
+    df_exported["Product Key"].nunique()
+)
+# This check compares every value in the cleaned and saved data.
+
+print("\n--- FULL EXPORTED DATA COMPARISON ---")
+
+try:
+
+    pd.testing.assert_frame_equal(
+        df_clean.reset_index(drop=True),
+        df_exported.reset_index(drop=True),
+        check_dtype=False,
+        check_exact=False,
+        rtol=0,
+        atol=0.000001
+    )
+
+    print("Full dataset comparison: Passed")
+
+except AssertionError as error:
+
+    print("Full dataset comparison: Failed")
+    print(error)
