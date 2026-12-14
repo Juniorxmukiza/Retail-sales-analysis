@@ -275,3 +275,124 @@ print("Invalid postal codes:", invalid_postal_count)
 print("Total records:", len(df_clean))
 print("Same sales total:", df_clean["Sales"].sum() == sales_after)
 print("Same profit total:", df_clean["Profit"].sum() == profit_after)
+
+# 10. Checking dates
+# These checks show how the dates are stored before cleaning.
+
+print("\n--- DATE TYPES BEFORE CLEANING ---")
+
+print(df_clean[["Order Date", "Ship Date"]].dtypes)
+
+print("\n--- ORIGINAL DATE VALUES ---")
+
+print(
+    df_clean[["Row ID", "Order Date", "Ship Date"]]
+    .head(10)
+    .to_string(index=False)
+)
+
+# 11. Fixing date formats
+# The original dates use the month, day and year format.
+# Dates that cannot be read become missing values.
+
+df_clean["Order Date"] = pd.to_datetime(
+    df_clean["Order Date"],
+    format="%m/%d/%Y",
+    errors="coerce"
+)
+
+df_clean["Ship Date"] = pd.to_datetime(
+    df_clean["Ship Date"],
+    format="%m/%d/%Y",
+    errors="coerce"
+)
+
+print("\n--- DATE TYPES AFTER CLEANING ---")
+
+print(df_clean[["Order Date", "Ship Date"]].dtypes)
+
+print("\n--- CLEANED DATE VALUES ---")
+
+print(
+    df_clean[["Row ID", "Order Date", "Ship Date"]]
+    .head(10)
+    .to_string(index=False)
+)
+# These checks find missing dates and orders shipped too early.
+
+missing_order_dates = df_clean["Order Date"].isna().sum()
+
+missing_ship_dates = df_clean["Ship Date"].isna().sum()
+
+invalid_shipping_dates = (
+    df_clean["Ship Date"] < df_clean["Order Date"]
+).sum()
+
+print("\n--- DATE VALIDATION ---")
+
+print("Missing order dates:", missing_order_dates)
+print("Missing ship dates:", missing_ship_dates)
+print("Orders shipped before order date:", invalid_shipping_dates)
+
+print("Earliest order date:", df_clean["Order Date"].min())
+print("Latest order date:", df_clean["Order Date"].max())
+
+print("Total records:", len(df_clean))
+print("Same sales total:", df_clean["Sales"].sum() == sales_after)
+print("Same profit total:", df_clean["Profit"].sum() == profit_after)
+
+# 12. Calculating shipping days
+# The shipping date minus the order date gives the number of days before shipping.
+
+df_clean["Shipping Days"] = (
+    df_clean["Ship Date"] - df_clean["Order Date"]
+).dt.days
+
+print("\n--- SHIPPING DAYS ---")
+
+print(
+    df_clean[
+        ["Row ID", "Order Date", "Ship Date", "Shipping Days"]
+    ]
+    .head(10)
+    .to_string(index=False)
+)
+
+# This summary shows how long the company takes to ship orders.
+
+print("\n--- SHIPPING DAYS SUMMARY ---")
+
+print(df_clean["Shipping Days"].describe())
+
+print("\n--- SHIPPING DAYS DISTRIBUTION ---")
+
+print(
+    df_clean["Shipping Days"]
+    .value_counts()
+    .sort_index()
+)
+
+# These checks find missing shipping days and values below zero.
+
+print("\n--- SHIPPING DAYS VALIDATION ---")
+
+print(
+    "Missing shipping days:",
+    df_clean["Shipping Days"].isna().sum()
+)
+
+print(
+    "Negative shipping days:",
+    (df_clean["Shipping Days"] < 0).sum()
+)
+
+print(
+    "Same day shipping records:",
+    (df_clean["Shipping Days"] == 0).sum()
+)
+
+print("Original dataset:", df.shape)
+print("Cleaned dataset:", df_clean.shape)
+
+print("Same sales total:", df_clean["Sales"].sum() == sales_after)
+print("Same profit total:", df_clean["Profit"].sum() == profit_after)
