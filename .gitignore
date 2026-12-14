@@ -29,3 +29,7 @@ Thumbs.db
 # Temporary and log files
 *.tmp
 *.log
+
+# Local AI assistant instructions
+AGENTS.md
+
