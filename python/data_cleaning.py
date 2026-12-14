@@ -396,3 +396,186 @@ print("Cleaned dataset:", df_clean.shape)
 
 print("Same sales total:", df_clean["Sales"].sum() == sales_after)
 print("Same profit total:", df_clean["Profit"].sum() == profit_after)
+# 13. Checking product IDs
+# This check counts how many different names belong to each product ID.
+
+product_name_counts = (
+    df_clean.groupby("Product ID")["Product Name"]
+    .nunique()
+)
+
+conflicting_product_ids = product_name_counts[
+    product_name_counts > 1
+]
+
+print("\n--- PRODUCT ID CONFLICTS ---")
+
+print(
+    "Unique product IDs:",
+    df_clean["Product ID"].nunique()
+)
+
+print(
+    "Unique product names:",
+    df_clean["Product Name"].nunique()
+)
+
+print(
+    "Conflicting product IDs:",
+    len(conflicting_product_ids)
+)
+
+print(conflicting_product_ids.to_string())
+# This check finds all records with conflicting product IDs.
+
+affected_product_records = df_clean[
+    df_clean["Product ID"].isin(
+        conflicting_product_ids.index
+    )
+]
+
+print("\n--- AFFECTED PRODUCT RECORDS ---")
+
+print("Affected records:", len(affected_product_records))
+
+print(
+    "Percentage affected:",
+    round(len(affected_product_records) / len(df_clean) * 100, 2)
+)
+# This list shows the different products that share the same ID.
+
+product_review = affected_product_records[
+    ["Product ID", "Product Name", "Category", "Sub-Category"]
+].drop_duplicates()
+
+print("\n--- CONFLICTING PRODUCT DETAILS ---")
+
+print(
+    product_review.sort_values(
+        ["Product ID", "Product Name"]
+    ).to_string(index=False)
+)
+# These checks find product IDs that belong to different groups.
+
+category_counts = (
+    df_clean.groupby("Product ID")["Category"]
+    .nunique()
+)
+
+subcategory_counts = (
+    df_clean.groupby("Product ID")["Sub-Category"]
+    .nunique()
+)
+
+print("\n--- PRODUCT CATEGORY CHECKS ---")
+
+print(
+    "IDs with different categories:",
+    (category_counts > 1).sum()
+)
+
+print(
+    "IDs with different subcategories:",
+    (subcategory_counts > 1).sum()
+)
+
+# 14. Checking product combinations
+# This list keeps one copy of each product ID and product name combination.
+
+product_combinations = df_clean[
+    ["Product ID", "Product Name"]
+].drop_duplicates()
+
+print("\n--- PRODUCT COMBINATIONS ---")
+
+print("Unique product IDs:", df_clean["Product ID"].nunique())
+
+print("Unique product names:", df_clean["Product Name"].nunique())
+
+print("Unique product combinations:", len(product_combinations))
+
+print(
+    "Additional product combinations:",
+    len(product_combinations) - df_clean["Product ID"].nunique()
+)
+# These checks find missing and empty product details.
+
+print("\n--- PRODUCT INFORMATION CHECKS ---")
+
+for column in ["Product ID", "Product Name"]:
+
+    print(
+        f"Missing {column}:",
+        df_clean[column].isna().sum()
+    )
+
+    print(
+        f"Empty {column}:",
+        df_clean[column].str.strip().eq("").sum()
+    )
+# This test joins the product ID and name to identify each product.
+
+proposed_product_key = (
+    df_clean["Product ID"] + " | " + df_clean["Product Name"]
+)
+
+print("\n--- PROPOSED PRODUCT KEY ---")
+
+print("Unique product keys:", proposed_product_key.nunique())
+
+print("Missing product keys:", proposed_product_key.isna().sum())
+
+print(
+    "Same number of product combinations:",
+    proposed_product_key.nunique() == len(product_combinations)
+)
+
+print("\n--- PRODUCT KEY EXAMPLES ---")
+
+print(proposed_product_key.head(10).to_string(index=False))
+
+# 15. Creating the product key
+# The product ID and name together help identify each product.
+
+df_clean["Product Key"] = proposed_product_key
+
+print("\n--- PRODUCT KEY CREATED ---")
+
+print("Total product keys:", len(df_clean["Product Key"]))
+print("Unique product keys:", df_clean["Product Key"].nunique())
+print("Missing product keys:", df_clean["Product Key"].isna().sum())
+# These checks show if each product key belongs to one product.
+
+product_key_checks = df_clean.groupby("Product Key")[
+    ["Product ID", "Product Name", "Category", "Sub-Category"]
+].nunique()
+
+print("\n--- PRODUCT KEY CONSISTENCY ---")
+
+for column in product_key_checks.columns:
+
+    print(
+        f"Keys with different {column} values:",
+        (product_key_checks[column] > 1).sum()
+    )
+# These checks show if creating the product key changes the sales data.
+
+print("\n--- CHECKS AFTER CREATING PRODUCT KEY ---")
+
+print("Original dataset:", df.shape)
+print("Cleaned dataset:", df_clean.shape)
+
+print("Same sales total:", df_clean["Sales"].sum() == sales_after)
+print("Same profit total:", df_clean["Profit"].sum() == profit_after)
+
+print(
+    "Repeated Row IDs:",
+    df_clean["Row ID"].duplicated().sum()
+)
+
+print(
+    "Original product IDs retained:",
+    df_clean["Product ID"].equals(
+        df.loc[df_clean.index, "Product ID"]
+    )
+)
